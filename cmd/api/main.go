@@ -14,6 +14,8 @@ import (
 	_ "github.com/lib/pq"
 )
 
+const version = "1.0.0"
+
 type config struct {
 	port int
 	env  string
@@ -60,7 +62,7 @@ func main() {
 
 	infoLog.Printf("database connection pool established")
 
-	app := &application{
+	app := application{
 		config:   cfg,
 		infoLog:  infoLog,
 		errorLog: errorLog,
