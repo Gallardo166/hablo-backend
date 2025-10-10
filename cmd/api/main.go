@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"flag"
 	"fmt"
+	"hablo/internal/data"
 	"log"
 	"net/http"
 	"os"
@@ -31,6 +32,7 @@ type application struct {
 	config   config
 	infoLog  *log.Logger
 	errorLog *log.Logger
+	storages data.Storage
 }
 
 func main() {
@@ -66,6 +68,7 @@ func main() {
 		config:   cfg,
 		infoLog:  infoLog,
 		errorLog: errorLog,
+		storages: data.NewStorages(db),
 	}
 
 	srv := &http.Server{
