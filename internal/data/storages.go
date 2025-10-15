@@ -11,10 +11,14 @@ var (
 
 type Storage struct {
 	Languages LanguageStorage
+	Users     UserStorage
+	Tokens    TokenStorage
 }
 
 func NewStorages(db *sql.DB) Storage {
 	return Storage{
 		Languages: LanguageStorage{DB: db},
+		Users:     UserStorage{DB: db},
+		Tokens:    TokenStorage{DB: db},
 	}
 }

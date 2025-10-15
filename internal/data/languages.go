@@ -107,9 +107,6 @@ func (s LanguageStorage) Delete(language Language) error {
 			WHERE name = $1`
 
 	_, err = s.DB.Exec(query, language.Name)
-	if err != nil {
-		return err
-	}
 
 	return nil
 }

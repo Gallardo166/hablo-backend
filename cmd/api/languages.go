@@ -134,6 +134,7 @@ func (app *application) deleteLanguageHandler(w http.ResponseWriter, r *http.Req
 	err = app.storages.Languages.Delete(language)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
+		return
 	}
 
 	app.writeJSON(w, http.StatusOK, envelope{"deleted": language}, nil)

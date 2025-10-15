@@ -14,9 +14,14 @@ func (app *application) routes() *mux.Router {
 	router.HandleFunc("/v1/healthcheck", app.healthcheckHandler).Methods("GET")
 
 	router.HandleFunc("/v1/languages", app.listLanguagesHandler).Methods("GET")
-	router.HandleFunc("/v1/languages", app.createLanguageHandler).Methods("POST")
-	router.HandleFunc("/v1/languages/{name}", app.editLanguageHandler).Methods("PUT")
-	router.HandleFunc("/v1/languages/{name}", app.deleteLanguageHandler).Methods("DELETE")
+	router.HandleFunc("/v1/languages", app.requireUser(app.createLanguageHandler)).Methods("POST")
+	router.HandleFunc("/v1/languages/{name}", app.requireUser(app.editLanguageHandler)).Methods("PUT")
+	router.HandleFunc("/v1/languages/{name}", app.requireUser(app.deleteLanguageHandler)).Methods("DELETE")
+
+	router.HandleFunc("/v1/users", app.registerHandler).Methods("POST")
+
+	router.HandleFunc("/v1/tokens", app.loginHandler).Methods("POST")
+	router.HandleFunc("/v1/tokens", app.requireUser(app.logoutHandler)).Methods("DELETE")
 
 	return router
 }
