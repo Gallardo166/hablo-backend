@@ -18,10 +18,16 @@ func (app *application) routes() *mux.Router {
 	router.HandleFunc("/v1/languages/{name}", app.requireUser(app.editLanguageHandler)).Methods("PUT")
 	router.HandleFunc("/v1/languages/{name}", app.requireUser(app.deleteLanguageHandler)).Methods("DELETE")
 
+	router.HandleFunc("/v1/users/{targetLang}/{sourceLang}", app.listUsersHandler).Methods("GET")
 	router.HandleFunc("/v1/users", app.registerHandler).Methods("POST")
 
 	router.HandleFunc("/v1/tokens", app.loginHandler).Methods("POST")
 	router.HandleFunc("/v1/tokens", app.requireUser(app.logoutHandler)).Methods("DELETE")
+
+	router.HandleFunc("/v1/friends", app.requireUser(app.listFriendsHandler)).Methods("GET")
+	router.HandleFunc("/v1/friends", app.requireUser(app.addFriendHandler)).Methods("POST")
+	router.HandleFunc("/v1/friends/{friend}", app.requireUser(app.acceptFriendHandler)).Methods("PUT")
+	// router.HandleFunc("/v1/friends/{fid}", app.requireUser(app.deleteFriendHandler)).Methods("DELETE")
 
 	return router
 }

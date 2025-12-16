@@ -11,7 +11,7 @@ import (
 type Token struct {
 	Plaintext string    `json:"token"`
 	Hash      []byte    `json:"-"`
-	UserID    int       `json:"-"`
+	Username  string    `json:"-"`
 	Expiry    time.Time `json:"expiry"`
 }
 
@@ -19,10 +19,10 @@ type TokenStorage struct {
 	DB *sql.DB
 }
 
-func (s TokenStorage) New(userID int, ttl time.Duration) (*Token, error) {
+func (s TokenStorage) New(username string, ttl time.Duration) (*Token, error) {
 	token := Token{
-		UserID: userID,
-		Expiry: time.Now().Add(ttl),
+		Username: username,
+		Expiry:   time.Now().Add(ttl),
 	}
 
 	randomBytes := make([]byte, 16)
@@ -49,19 +49,19 @@ func (s TokenStorage) Insert(token Token) error {
 	INSERT INTO tokens
 	VALUES ($1, $2, $3)`
 
-	args := []any{token.Hash, token.UserID, token.Expiry}
+	args := []any{token.Hash, token.Username, token.Expiry}
 
 	_, err := s.DB.Exec(query, args...)
 
 	return err
 }
 
-func (s TokenStorage) Delete(userID int) error {
+func (s TokenStorage) Delete(username string) error {
 	query := `
 	DELETE FROM tokens
-	WHERE user_id = $1`
+	WHERE t_user = $1`
 
-	_, err := s.DB.Exec(query, userID)
+	_, err := s.DB.Exec(query, username)
 
 	return err
 }

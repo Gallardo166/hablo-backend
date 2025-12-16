@@ -10,7 +10,7 @@ import (
 
 func (app *application) loginHandler(w http.ResponseWriter, r *http.Request) {
 	var input struct {
-		Email    string `json:"email"`
+		Username string `json:"username"`
 		Password string `json:"password"`
 	}
 
@@ -22,8 +22,8 @@ func (app *application) loginHandler(w http.ResponseWriter, r *http.Request) {
 
 	v := validator.New()
 
-	v.Check(input.Email != "", "email", "must be provided")
-	v.Check(v.Matches(input.Email, *validator.EmailRX), "email", "must be a valid email")
+	v.Check(input.Username != "", "username", "must be provided")
+	v.Check(len(input.Username) <= 100, "username", "must be at most 100 characters long")
 	v.Check(input.Password != "", "password", "must be provided")
 	v.Check(len(input.Password) >= 8, "password", "must be at least 8 characters long")
 
@@ -32,7 +32,7 @@ func (app *application) loginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	user, err := app.storages.Users.GetByEmail(input.Email)
+	user, err := app.storages.Users.GetByUsername(input.Username)
 	if err != nil {
 		switch {
 		case errors.Is(err, data.ErrRecordNotFound):
@@ -54,7 +54,7 @@ func (app *application) loginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	token, err := app.storages.Tokens.New(user.ID, 24*time.Hour)
+	token, err := app.storages.Tokens.New(user.Username, 24*time.Hour)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return
@@ -70,12 +70,12 @@ func (app *application) loginHandler(w http.ResponseWriter, r *http.Request) {
 func (app *application) logoutHandler(w http.ResponseWriter, r *http.Request) {
 	user := app.contextGetUser(r)
 
-	err := app.storages.Tokens.Delete(user.ID)
+	err := app.storages.Tokens.Delete(user.Username)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 	}
 
-	err = app.writeJSON(w, http.StatusOK, envelope{"logged out": user.Email}, nil)
+	err = app.writeJSON(w, http.StatusOK, envelope{"logged out": user.Username}, nil)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 	}

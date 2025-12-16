@@ -13,6 +13,7 @@ type Storage struct {
 	Languages LanguageStorage
 	Users     UserStorage
 	Tokens    TokenStorage
+	Friends   FriendStorage
 }
 
 func NewStorages(db *sql.DB) Storage {
@@ -20,5 +21,6 @@ func NewStorages(db *sql.DB) Storage {
 		Languages: LanguageStorage{DB: db},
 		Users:     UserStorage{DB: db},
 		Tokens:    TokenStorage{DB: db},
+		Friends:   FriendStorage{DB: db},
 	}
 }

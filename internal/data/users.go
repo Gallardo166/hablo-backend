@@ -10,8 +10,6 @@ import (
 )
 
 type User struct {
-	ID             int       `json:"id"`
-	Email          string    `json:"email"`
 	Username       string    `json:"username"`
 	Password       password  `json:"-"`
 	ImageUrl       string    `json:"imageUrl"`
@@ -19,6 +17,10 @@ type User struct {
 	TargetLang     string    `json:"targetLang"`
 	Streak         int       `json:"streak"`
 	LastActiveDate time.Time `json:"lastActiveDate"`
+}
+
+type UserList struct {
+	Users []User `json:"users"`
 }
 
 type password struct {
@@ -56,15 +58,43 @@ type UserStorage struct {
 	DB *sql.DB
 }
 
+func (s UserStorage) GetByLanguage(targetLang string, sourceLang string) (*UserList, error) {
+	query := `
+	SELECT username, COALESCE(image_url, '') FROM users
+	WHERE target_lang = $1
+		AND source_lang = $2`
+
+	rows, err := s.DB.Query(query, targetLang, sourceLang)
+	if err != nil {
+		return nil, err
+	}
+
+	defer rows.Close()
+
+	users := UserList{}
+
+	for rows.Next() {
+		user := User{}
+		err = rows.Scan(&user.Username, &user.ImageUrl)
+		if err != nil {
+			return nil, err
+		}
+
+		users.Users = append(users.Users, user)
+	}
+
+	return &users, nil
+}
+
 func (s UserStorage) Insert(user *User) error {
 	query := `
-		INSERT INTO users (email, username, password, source_lang, target_lang, streak, last_active_date)
-		VALUES ($1, $2, $3, $4, $5, 1, NOW())
-		RETURNING id, streak, last_active_date`
+		INSERT INTO users (username, password, source_lang, target_lang, streak, last_active_date)
+		VALUES ($1, $2, $3, $4, 1, NOW())
+		RETURNING streak, last_active_date`
 
-	args := []any{user.Email, user.Username, user.Password.hash, user.SourceLang, user.TargetLang}
+	args := []any{user.Username, user.Password.hash, user.SourceLang, user.TargetLang}
 
-	err := s.DB.QueryRow(query, args...).Scan(&user.ID, &user.Streak, &user.LastActiveDate)
+	err := s.DB.QueryRow(query, args...).Scan(&user.Streak, &user.LastActiveDate)
 	if err != nil {
 		return err
 	}
@@ -72,13 +102,15 @@ func (s UserStorage) Insert(user *User) error {
 	return nil
 }
 
-func (s UserStorage) GetByEmail(email string) (*User, error) {
+func (s UserStorage) GetByUsername(username string) (*User, error) {
 	query := `
-	SELECT id, email, password FROM users WHERE email = $1`
+	SELECT password FROM users WHERE username = $1`
 
-	var user User
+	user := User{
+		Username: username,
+	}
 
-	err := s.DB.QueryRow(query, email).Scan(&user.ID, &user.Email, &user.Password.hash)
+	err := s.DB.QueryRow(query, username).Scan(&user.Password.hash)
 	if err != nil {
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
@@ -95,9 +127,9 @@ func (s UserStorage) GetByToken(tokenPlainText string) (*User, error) {
 	tokenHash := sha256.Sum256([]byte(tokenPlainText))
 
 	query := `
-		SELECT id, email, username, password, COALESCE(image_url, ''), source_lang, target_lang, streak, last_active_date
+		SELECT username, password, COALESCE(image_url, ''), source_lang, target_lang, streak, last_active_date
 		FROM users u, tokens t
-		WHERE u.id = t.user_id
+		WHERE u.username = t.t_user
 		AND t.hash = $1
 		AND t.expiry > $2`
 
@@ -106,8 +138,6 @@ func (s UserStorage) GetByToken(tokenPlainText string) (*User, error) {
 	var user User
 
 	err := s.DB.QueryRow(query, args...).Scan(
-		&user.ID,
-		&user.Email,
 		&user.Username,
 		&user.Password.hash,
 		&user.ImageUrl,
