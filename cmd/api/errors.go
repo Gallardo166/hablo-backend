@@ -16,10 +16,12 @@ func (app *application) errorResponse(w http.ResponseWriter, r *http.Request, st
 }
 
 func (app *application) serverErrorResponse(w http.ResponseWriter, r *http.Request, err error) {
-	app.errorLog.Println(err)
-
-	message := "the server encountered an error and could not process your request"
-	app.errorResponse(w, r, http.StatusInternalServerError, message)
+	if err.Error() == "pq: duplicate key value violates unique constraint \"users_pkey\"" {
+		app.errorResponse(w, r, http.StatusInternalServerError, "Duplicate value")
+	} else {
+		message := "the server encountered an error and could not process your request"
+		app.errorResponse(w, r, http.StatusInternalServerError, message)
+	}
 }
 
 func (app *application) notFoundResponse(w http.ResponseWriter, r *http.Request) {

@@ -9,6 +9,22 @@ import (
 	"github.com/gorilla/mux"
 )
 
+func (app *application) getUserHandler(w http.ResponseWriter, r *http.Request) {
+	vars := mux.Vars(r)
+
+	user, err := app.storages.Users.GetByToken(vars["token"])
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	err = app.writeJSON(w, http.StatusOK, envelope{"user": user}, nil)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+}
+
 func (app *application) listUsersHandler(w http.ResponseWriter, r *http.Request) {
 	vars := mux.Vars(r)
 

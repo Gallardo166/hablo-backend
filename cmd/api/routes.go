@@ -18,6 +18,7 @@ func (app *application) routes() *mux.Router {
 	router.HandleFunc("/v1/languages/{name}", app.requireUser(app.editLanguageHandler)).Methods("PUT")
 	router.HandleFunc("/v1/languages/{name}", app.requireUser(app.deleteLanguageHandler)).Methods("DELETE")
 
+	router.HandleFunc("/v1/users/{token}", app.getUserHandler).Methods("GET")
 	router.HandleFunc("/v1/users/{targetLang}/{sourceLang}", app.listUsersHandler).Methods("GET")
 	router.HandleFunc("/v1/users", app.registerHandler).Methods("POST")
 
