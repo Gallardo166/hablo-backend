@@ -19,10 +19,6 @@ type User struct {
 	LastActiveDate time.Time `json:"lastActiveDate"`
 }
 
-type UserList struct {
-	Users []User `json:"users"`
-}
-
 type password struct {
 	plaintext *string
 	hash      []byte
@@ -58,20 +54,19 @@ type UserStorage struct {
 	DB *sql.DB
 }
 
-func (s UserStorage) GetByLanguage(targetLang string, sourceLang string) (*UserList, error) {
+func (s UserStorage) GetUsers() (*[]User, error) {
 	query := `
-	SELECT username, COALESCE(image_url, '') FROM users
-	WHERE target_lang = $1
-		AND source_lang = $2`
+	SELECT u.username, COALESCE(u.image_url, '')
+	FROM users u`
 
-	rows, err := s.DB.Query(query, targetLang, sourceLang)
+	rows, err := s.DB.Query(query)
 	if err != nil {
 		return nil, err
 	}
 
 	defer rows.Close()
 
-	users := UserList{}
+	users := []User{}
 
 	for rows.Next() {
 		user := User{}
@@ -80,7 +75,7 @@ func (s UserStorage) GetByLanguage(targetLang string, sourceLang string) (*UserL
 			return nil, err
 		}
 
-		users.Users = append(users.Users, user)
+		users = append(users, user)
 	}
 
 	return &users, nil

@@ -26,9 +26,7 @@ func (app *application) getUserHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func (app *application) listUsersHandler(w http.ResponseWriter, r *http.Request) {
-	vars := mux.Vars(r)
-
-	users, err := app.storages.Users.GetByLanguage(vars["targetLang"], vars["sourceLang"])
+	users, err := app.storages.Users.GetUsers()
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return
@@ -93,7 +91,7 @@ func (app *application) registerHandler(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	err = app.writeJSON(w, http.StatusCreated, envelope{"token": token, "user": user}, nil)
+	err = app.writeJSON(w, http.StatusCreated, envelope{"tokenData": token, "user": user}, nil)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 	}

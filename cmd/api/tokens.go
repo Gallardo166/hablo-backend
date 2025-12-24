@@ -60,7 +60,7 @@ func (app *application) loginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = app.writeJSON(w, http.StatusOK, envelope{"token": token, "user": user}, nil)
+	err = app.writeJSON(w, http.StatusOK, envelope{"tokenData": token, "user": user}, nil)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 	}

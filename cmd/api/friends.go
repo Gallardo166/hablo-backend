@@ -9,7 +9,7 @@ import (
 func (app *application) listFriendsHandler(w http.ResponseWriter, r *http.Request) {
 	user := app.contextGetUser(r)
 
-	friends, err := app.storages.Friends.GetAll(user.Username)
+	friends, err := app.storages.Friends.GetAll(user)
 	if err != nil {
 		app.serverErrorResponse(w, r, nil)
 		return
@@ -21,11 +21,11 @@ func (app *application) listFriendsHandler(w http.ResponseWriter, r *http.Reques
 	}
 }
 
-func (app *application) addFriendHandler(w http.ResponseWriter, r *http.Request) {
+func (app *application) sendRequestHandler(w http.ResponseWriter, r *http.Request) {
 	user := app.contextGetUser(r)
 
 	var input struct {
-		FriendName string `json:"friendname"`
+		Recipient string `json:"recipient"`
 	}
 
 	err := app.readJSON(w, r, &input)
@@ -34,31 +34,49 @@ func (app *application) addFriendHandler(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	err = app.storages.Friends.Add(user.Username, input.FriendName)
+	err = app.storages.Friends.Insert(user.Username, input.Recipient)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return
 	}
 
-	err = app.writeJSON(w, http.StatusCreated, envelope{"sender": user.Username, "receiver": input.FriendName}, nil)
+	err = app.writeJSON(w, http.StatusCreated, envelope{"sender": user.Username, "recipient": input.Recipient}, nil)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 	}
 }
 
-func (app *application) acceptFriendHandler(w http.ResponseWriter, r *http.Request) {
+func (app *application) acceptRequestHandler(w http.ResponseWriter, r *http.Request) {
 	user := app.contextGetUser(r)
 	vars := mux.Vars(r)
 
-	friendName := vars["friend"]
+	friendName := vars["friendname"]
 
-	err := app.storages.Friends.Accept(user.Username, friendName)
+	err := app.storages.Friends.Update(friendName, user.Username)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return
 	}
 
 	err = app.writeJSON(w, http.StatusOK, envelope{"sender": friendName, "approver": user.Username}, nil)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+	}
+}
+
+func (app *application) deleteFriendHandler(w http.ResponseWriter, r *http.Request) {
+	user := app.contextGetUser(r)
+	vars := mux.Vars(r)
+
+	friendName := vars["friendname"]
+
+	err := app.storages.Friends.Delete(user.Username, friendName)
+	if err != nil {
+		app.serverErrorResponse(w, r, err)
+		return
+	}
+
+	err = app.writeJSON(w, http.StatusOK, envelope{"deleted": friendName}, nil)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 	}

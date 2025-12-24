@@ -8,6 +8,7 @@ import (
 type Friend struct {
 	Username string `json:"username"`
 	ImageUrl string `json:"imageUrl"`
+	Status   string `json:"status"`
 }
 
 type FriendList struct {
@@ -18,17 +19,17 @@ type FriendStorage struct {
 	DB *sql.DB
 }
 
-func (s FriendStorage) Get(sender string, receiver string) (*Friend, error) {
+func (s FriendStorage) Get(sender string, recipient string) (*Friend, error) {
 	query := `
 	SELECT u.username, COALESCE(u.image_url, '')
 	FROM befriends b, users u
-	WHERE b.user1 = $1
-		AND b.user2 = $2
-		AND b.user2 = u.username`
+	WHERE b.sender = $1
+		AND b.recipient = $2
+		AND b.recipient = u.username`
 
 	friend := Friend{}
 
-	err := s.DB.QueryRow(query, sender, receiver).Scan(&friend.Username, &friend.ImageUrl)
+	err := s.DB.QueryRow(query, sender, recipient).Scan(&friend.Username, &friend.ImageUrl)
 	if err != nil {
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
@@ -41,21 +42,24 @@ func (s FriendStorage) Get(sender string, receiver string) (*Friend, error) {
 	return &friend, nil
 }
 
-func (s FriendStorage) GetAll(username string) (*FriendList, error) {
+func (s FriendStorage) GetAll(user *User) (*FriendList, error) {
 	query := `
-	(SELECT u.username, u.image_url
-	FROM befriends b, users u
-	WHERE b.user1 = $1
-	AND b.user2 = u.username
-	AND b.status = 'friends')
-	UNION
-	(SELECT u.username, u.image_url
-	FROM befriends b, users u
-	WHERE b.user2 = $1
-	AND b.user1 = u.username
-	AND b.status = 'friends')`
+	SELECT u.username, COALESCE(u.image_url, ''), 
+					CASE WHEN b.status = 'friends' THEN 'friend'
+							 WHEN b.sender = $1			   THEN 'sent request'
+							 WHEN b.recipient = $1		 THEN 'received request'
+																			   ELSE 'none'
+					END AS status
+	FROM users u
+	LEFT JOIN befriends b
+	ON ((b.sender = u.username AND b.recipient = $1)
+			OR
+			(b.sender = $1 AND b.recipient = u.username))
+	WHERE u.username <> $1
+		AND u.target_lang = $2
+		AND u.source_lang = $3`
 
-	rows, err := s.DB.Query(query, username)
+	rows, err := s.DB.Query(query, &user.Username, &user.SourceLang, &user.TargetLang)
 	if err != nil {
 		return nil, err
 	}
@@ -66,7 +70,7 @@ func (s FriendStorage) GetAll(username string) (*FriendList, error) {
 
 	for rows.Next() {
 		friend := Friend{}
-		err = rows.Scan(&friend)
+		err = rows.Scan(&friend.Username, &friend.ImageUrl, &friend.Status)
 		if err != nil {
 			return nil, err
 		}
@@ -77,12 +81,12 @@ func (s FriendStorage) GetAll(username string) (*FriendList, error) {
 	return &friends, nil
 }
 
-func (s FriendStorage) Add(username string, friend string) error {
+func (s FriendStorage) Insert(sender string, recipient string) error {
 	query := `
 	INSERT INTO befriends
 	VALUES ($1, $2, 'request')`
 
-	_, err := s.DB.Exec(query, username, friend)
+	_, err := s.DB.Exec(query, sender, recipient)
 	if err != nil {
 		return err
 	}
@@ -90,8 +94,8 @@ func (s FriendStorage) Add(username string, friend string) error {
 	return nil
 }
 
-func (s FriendStorage) Accept(username string, friend string) error {
-	_, err := s.Get(friend, username)
+func (s FriendStorage) Update(sender string, recipient string) error {
+	_, err := s.Get(sender, recipient)
 	if err != nil {
 		return err
 	}
@@ -99,10 +103,25 @@ func (s FriendStorage) Accept(username string, friend string) error {
 	query := `
 	UPDATE befriends
 	SET status='friends'
-	WHERE user2 = $1
-		AND user1 = $2`
+	WHERE sender = $1
+		AND recipient = $2`
 
-	_, err = s.DB.Exec(query, username, friend)
+	_, err = s.DB.Exec(query, sender, recipient)
+	if err != nil {
+		return err
+	}
+
+	return nil
+}
+
+func (s FriendStorage) Delete(username string, friendName string) error {
+	query := `
+	DELETE FROM befriends
+	WHERE (sender = $1 AND recipient = $2)
+		 OR (sender = $2 AND recipient = $1)
+	`
+
+	_, err := s.DB.Exec(query, username, friendName)
 	if err != nil {
 		return err
 	}
