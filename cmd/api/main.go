@@ -29,10 +29,11 @@ type config struct {
 }
 
 type application struct {
-	config   config
-	infoLog  *log.Logger
-	errorLog *log.Logger
-	storages data.Storage
+	config    config
+	infoLog   *log.Logger
+	errorLog  *log.Logger
+	storages  data.Storage
+	wsManager *Manager
 }
 
 func main() {
@@ -65,10 +66,11 @@ func main() {
 	infoLog.Printf("database connection pool established")
 
 	app := application{
-		config:   cfg,
-		infoLog:  infoLog,
-		errorLog: errorLog,
-		storages: data.NewStorages(db),
+		config:    cfg,
+		infoLog:   infoLog,
+		errorLog:  errorLog,
+		storages:  data.NewStorages(db),
+		wsManager: NewManager(),
 	}
 
 	srv := &http.Server{
