@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"log"
+	"time"
 
 	"github.com/gorilla/websocket"
 )
@@ -14,6 +15,11 @@ type Client struct {
 	manager *Manager
 	egress  chan Event
 }
+
+var (
+	pongWait     = 10 * time.Second
+	pingInterval = (pongWait * 9) / 10
+)
 
 func NewClient(conn *websocket.Conn, manager *Manager) *Client {
 	return &Client{
@@ -27,6 +33,15 @@ func (c *Client) readMessages() {
 	defer func() {
 		c.manager.removeClient(c)
 	}()
+
+	// set idle duration to pongWait seconds
+	if err := c.conn.SetReadDeadline(time.Now().Add(pongWait)); err != nil {
+		log.Println(err)
+		return
+	}
+
+	// everytime receive pong, reset deadline to pongWait
+	c.conn.SetPongHandler(c.pongHandler)
 
 	for {
 		_, payload, err := c.conn.ReadMessage()
@@ -57,6 +72,8 @@ func (c *Client) writeMessages() {
 		c.manager.removeClient(c)
 	}()
 
+	ticker := time.NewTicker(pingInterval)
+
 	for {
 		select {
 		case message, ok := <-c.egress:
@@ -76,8 +93,18 @@ func (c *Client) writeMessages() {
 			if err := c.conn.WriteMessage(websocket.TextMessage, data); err != nil {
 				log.Println("failed to send message: ", err)
 			}
-
 			log.Println("message sent")
+		case <-ticker.C:
+			if err := c.conn.WriteMessage(websocket.PingMessage, nil); err != nil {
+				log.Println("error pinging: ", err)
+				return
+			}
 		}
 	}
+}
+
+func (c *Client) pongHandler(pongData string) error {
+	log.Println("pong")
+	// reset deadline
+	return c.conn.SetReadDeadline(time.Now().Add(pongWait))
 }
