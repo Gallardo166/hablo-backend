@@ -60,7 +60,9 @@ func (app *application) loginHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	err = app.writeJSON(w, http.StatusOK, envelope{"tokenData": token, "user": user}, nil)
+	otp := app.wsManager.otps.NewOTP()
+
+	err = app.writeJSON(w, http.StatusOK, envelope{"tokenData": token, "user": user, "otp": otp.Key}, nil)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 	}

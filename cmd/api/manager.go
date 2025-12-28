@@ -1,11 +1,15 @@
 package main
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
 	"sync"
+	"time"
 
+	"github.com/gorilla/mux"
 	"github.com/gorilla/websocket"
 )
 
@@ -19,26 +23,77 @@ var (
 type Manager struct {
 	clients  ClientList
 	handlers map[string]EventHandler
+	app      *application
+	otps     RetentionMap
 	sync.RWMutex
 }
 
-func NewManager() *Manager {
+func (app *application) NewManager(ctx context.Context) *Manager {
 	m := &Manager{
 		clients:  make(ClientList),
 		handlers: make(map[string]EventHandler),
+		app:      app,
+		otps:     NewRetentionMap(ctx, 5*time.Second),
 	}
-
 	m.setupHandlers()
 	return m
 }
 
+func (m *Manager) upgradeHandler(w http.ResponseWriter, r *http.Request) error {
+	otp := mux.Vars(r)["otp"]
+	username := mux.Vars(r)["username"]
+
+	log.Println(otp, username)
+	if !m.otps.VerifyOTP(otp) {
+		return errors.New("invalid otp")
+	}
+
+	conn, err := wsUpgrader.Upgrade(w, r, nil)
+	if err != nil {
+		return err
+	}
+
+	client := NewClient(conn, m, username)
+	m.addClient(client)
+
+	go client.readMessages()
+	go client.writeMessages()
+
+	return nil
+}
+
 func (m *Manager) setupHandlers() {
-	m.handlers[EventSendMessage] = SendMessageHandler
+	m.handlers[SendMessageEvent] = SendMessageHandler
 }
 
 func SendMessageHandler(event Event, c *Client) error {
-	log.Println(event)
-	return nil
+	sentPayload := SendMessagePayload{}
+
+	if err := json.Unmarshal(event.Payload, &sentPayload); err != nil {
+		log.Println("bad payload in request: ", err)
+	}
+
+	if receiver, ok := c.manager.clients[sentPayload.Recipient]; ok {
+		outgoingPayload := NewMessagePayload{
+			Message: sentPayload.Message,
+			Sender:  c.username,
+			Time:    sentPayload.Time,
+		}
+
+		payload, err := json.Marshal(outgoingPayload)
+		if err != nil {
+			log.Println("error marshalling event: ", err)
+		}
+		outgoingEvent := Event{
+			Type:    NewMessageEvent,
+			Payload: payload,
+		}
+
+		receiver.egress <- outgoingEvent
+		return nil
+	}
+
+	return errors.New("unable to accept recipient")
 }
 
 func (m *Manager) routeEvent(event Event, c *Client) error {
@@ -52,34 +107,19 @@ func (m *Manager) routeEvent(event Event, c *Client) error {
 	}
 }
 
-func (m *Manager) upgradeHandler(w http.ResponseWriter, r *http.Request) error {
-	conn, err := wsUpgrader.Upgrade(w, r, nil)
-	if err != nil {
-		return err
-	}
-
-	client := NewClient(conn, m)
-	m.addClient(client)
-
-	go client.readMessages()
-	go client.writeMessages()
-
-	return nil
-}
-
 func (m *Manager) addClient(client *Client) {
 	m.Lock()
 	defer m.Unlock()
 
-	m.clients[client] = true
+	m.clients[client.username] = client
 }
 
 func (m *Manager) removeClient(client *Client) {
 	m.Lock()
 	defer m.Unlock()
 
-	if _, ok := m.clients[client]; ok {
+	if _, ok := m.clients[client.username]; ok {
 		client.conn.Close()
-		delete(m.clients, client)
+		delete(m.clients, client.username)
 	}
 }

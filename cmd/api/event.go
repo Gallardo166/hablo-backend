@@ -1,6 +1,9 @@
 package main
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"time"
+)
 
 type Event struct {
 	Type    string          `json:"type"`
@@ -10,10 +13,18 @@ type Event struct {
 type EventHandler func(event Event, c *Client) error
 
 const (
-	EventSendMessage = "send_message"
+	SendMessageEvent = "send_message"
+	NewMessageEvent  = "new_message"
 )
 
-type SendMessageEvent struct {
-	Message string `json:"message"`
-	From    string `json:"from"`
+type SendMessagePayload struct {
+	Message   string    `json:"message"`
+	Recipient string    `json:"recipient"`
+	Time      time.Time `json:"time"`
+}
+
+type NewMessagePayload struct {
+	Message string    `json:"message"`
+	Sender  string    `json:"sender"`
+	Time    time.Time `json:"time"`
 }

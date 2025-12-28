@@ -66,12 +66,18 @@ func main() {
 	infoLog.Printf("database connection pool established")
 
 	app := application{
-		config:    cfg,
-		infoLog:   infoLog,
-		errorLog:  errorLog,
-		storages:  data.NewStorages(db),
-		wsManager: NewManager(),
+		config:   cfg,
+		infoLog:  infoLog,
+		errorLog: errorLog,
+		storages: data.NewStorages(db),
 	}
+
+	otpCtx := context.Background()
+	ctx, cancel := context.WithCancel(otpCtx)
+
+	defer cancel()
+
+	app.wsManager = app.NewManager(ctx)
 
 	srv := &http.Server{
 		Addr:         fmt.Sprintf(":%d", cfg.port),

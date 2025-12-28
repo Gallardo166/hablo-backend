@@ -30,7 +30,7 @@ func (app *application) routes() *mux.Router {
 	router.HandleFunc("/v1/friends/{friendname}", app.requireUser(app.acceptRequestHandler)).Methods("PUT")   // update befriends to status "friends"
 	router.HandleFunc("/v1/friends/{friendname}", app.requireUser(app.deleteFriendHandler)).Methods("DELETE") // delete from befriends -- for rejecting/cancelling requests, deleting friends
 
-	router.HandleFunc("/v1/ws", app.wsHandler).Methods("GET")
+	router.HandleFunc("/v1/ws/{otp}.{username}", app.wsHandler).Methods("GET")
 
 	return router
 }

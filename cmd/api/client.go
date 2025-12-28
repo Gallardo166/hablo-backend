@@ -8,12 +8,14 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-type ClientList = map[*Client]bool
+// map of usernames to clients
+type ClientList = map[string]*Client
 
 type Client struct {
-	conn    *websocket.Conn
-	manager *Manager
-	egress  chan Event
+	conn     *websocket.Conn
+	manager  *Manager
+	egress   chan Event
+	username string
 }
 
 var (
@@ -21,11 +23,12 @@ var (
 	pingInterval = (pongWait * 9) / 10
 )
 
-func NewClient(conn *websocket.Conn, manager *Manager) *Client {
+func NewClient(conn *websocket.Conn, manager *Manager, username string) *Client {
 	return &Client{
-		conn:    conn,
-		manager: manager,
-		egress:  make(chan Event),
+		conn:     conn,
+		manager:  manager,
+		egress:   make(chan Event),
+		username: username,
 	}
 }
 
@@ -93,7 +96,6 @@ func (c *Client) writeMessages() {
 			if err := c.conn.WriteMessage(websocket.TextMessage, data); err != nil {
 				log.Println("failed to send message: ", err)
 			}
-			log.Println("message sent")
 		case <-ticker.C:
 			if err := c.conn.WriteMessage(websocket.PingMessage, nil); err != nil {
 				log.Println("error pinging: ", err)
@@ -104,7 +106,7 @@ func (c *Client) writeMessages() {
 }
 
 func (c *Client) pongHandler(pongData string) error {
-	log.Println("pong")
+	log.Println(c.username, "pong")
 	// reset deadline
 	return c.conn.SetReadDeadline(time.Now().Add(pongWait))
 }
