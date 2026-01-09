@@ -19,8 +19,9 @@ type LanguageStorage struct {
 
 func (s LanguageStorage) Get(language Language) (*Language, error) {
 	query := `
-		SELECT * FROM languages
-			WHERE name = $1`
+	SELECT * FROM languages
+		WHERE name = $1
+	`
 
 	l := &Language{}
 
@@ -39,8 +40,8 @@ func (s LanguageStorage) Get(language Language) (*Language, error) {
 
 func (s LanguageStorage) GetAll() (*LanguageList, error) {
 	query := `
-		SELECT * FROM languages
-			ORDER BY name ASC
+	SELECT * FROM languages
+		ORDER BY name ASC
 	`
 
 	rows, err := s.DB.Query(query)
@@ -67,8 +68,9 @@ func (s LanguageStorage) GetAll() (*LanguageList, error) {
 
 func (s LanguageStorage) Insert(language Language) error {
 	query := `
-		INSERT INTO languages
-		VALUES ($1)`
+	INSERT INTO languages
+	VALUES ($1)
+	`
 
 	_, err := s.DB.Exec(query, language.Name)
 	if err != nil {
@@ -85,8 +87,9 @@ func (s LanguageStorage) Update(oldLang Language, newLang Language) error {
 	}
 
 	query := `
-		UPDATE languages SET name = $1
-			WHERE name = $2`
+	UPDATE languages SET name = $1
+		WHERE name = $2
+		`
 
 	_, err = s.DB.Exec(query, newLang.Name, oldLang.Name)
 	if err != nil {
@@ -103,8 +106,9 @@ func (s LanguageStorage) Delete(language Language) error {
 	}
 
 	query := `
-		DELETE FROM languages
-			WHERE name = $1`
+	DELETE FROM languages
+		WHERE name = $1
+		`
 
 	_, err = s.DB.Exec(query, language.Name)
 

@@ -64,17 +64,19 @@ func (m *Manager) upgradeHandler(w http.ResponseWriter, r *http.Request) error {
 
 func (m *Manager) setupHandlers() {
 	m.handlers[SendMessageEvent] = SendMessageHandler
+	m.handlers[OpenMessageEvent] = OpenMessageHandler
 }
 
 func SendMessageHandler(event Event, c *Client) error {
 	sentPayload := SendMessagePayload{}
 
 	if err := json.Unmarshal(event.Payload, &sentPayload); err != nil {
-		log.Println("bad payload in request: ", err)
+		return err
 	}
 
-	if receiver, ok := c.manager.clients[sentPayload.Recipient]; ok {
+	if recipient, ok := c.manager.clients[sentPayload.Recipient]; ok {
 		outgoingPayload := NewMessagePayload{
+			Id:      sentPayload.Id,
 			Message: sentPayload.Message,
 			Sender:  c.username,
 			Time:    sentPayload.Time,
@@ -82,18 +84,46 @@ func SendMessageHandler(event Event, c *Client) error {
 
 		payload, err := json.Marshal(outgoingPayload)
 		if err != nil {
-			log.Println("error marshalling event: ", err)
+			return err
 		}
 		outgoingEvent := Event{
 			Type:    NewMessageEvent,
 			Payload: payload,
 		}
 
-		receiver.egress <- outgoingEvent
+		recipient.egress <- outgoingEvent
 		return nil
 	}
 
 	return errors.New("unable to accept recipient")
+}
+
+func OpenMessageHandler(event Event, c *Client) error {
+	eventPayload := OpenMessagePayload{}
+
+	if err := json.Unmarshal(event.Payload, &eventPayload); err != nil {
+		return err
+	}
+
+	log.Println(eventPayload)
+	if sender, ok := c.manager.clients[eventPayload.Sender]; ok {
+		outgoingPayload := OpenedMessagePayload{
+			Recipient: eventPayload.Recipient,
+		}
+
+		payload, err := json.Marshal(outgoingPayload)
+		if err != nil {
+			return err
+		}
+		outgoingEvent := Event{
+			Type:    OpenedMessageEvent,
+			Payload: payload,
+		}
+		sender.egress <- outgoingEvent
+		return nil
+	}
+
+	return errors.New("unable to find sender")
 }
 
 func (m *Manager) routeEvent(event Event, c *Client) error {

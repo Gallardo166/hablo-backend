@@ -50,15 +50,15 @@ func (app *application) acceptRequestHandler(w http.ResponseWriter, r *http.Requ
 	user := app.contextGetUser(r)
 	vars := mux.Vars(r)
 
-	friendName := vars["friendname"]
+	friendname := vars["friendname"]
 
-	err := app.storages.Friends.Update(friendName, user.Username)
+	err := app.storages.Friends.Update(friendname, user.Username)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return
 	}
 
-	err = app.writeJSON(w, http.StatusOK, envelope{"sender": friendName, "approver": user.Username}, nil)
+	err = app.writeJSON(w, http.StatusOK, envelope{"sender": friendname, "approver": user.Username}, nil)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 	}
@@ -68,15 +68,15 @@ func (app *application) deleteFriendHandler(w http.ResponseWriter, r *http.Reque
 	user := app.contextGetUser(r)
 	vars := mux.Vars(r)
 
-	friendName := vars["friendname"]
+	friendname := vars["friendname"]
 
-	err := app.storages.Friends.Delete(user.Username, friendName)
+	err := app.storages.Friends.Delete(user.Username, friendname)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 		return
 	}
 
-	err = app.writeJSON(w, http.StatusOK, envelope{"deleted": friendName}, nil)
+	err = app.writeJSON(w, http.StatusOK, envelope{"deleted": friendname}, nil)
 	if err != nil {
 		app.serverErrorResponse(w, r, err)
 	}

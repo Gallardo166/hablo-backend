@@ -114,14 +114,14 @@ func (s FriendStorage) Update(sender string, recipient string) error {
 	return nil
 }
 
-func (s FriendStorage) Delete(username string, friendName string) error {
+func (s FriendStorage) Delete(username string, friendname string) error {
 	query := `
 	DELETE FROM befriends
 	WHERE (sender = $1 AND recipient = $2)
 		 OR (sender = $2 AND recipient = $1)
 	`
 
-	_, err := s.DB.Exec(query, username, friendName)
+	_, err := s.DB.Exec(query, username, friendname)
 	if err != nil {
 		return err
 	}
