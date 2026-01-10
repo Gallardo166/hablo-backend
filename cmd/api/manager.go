@@ -36,6 +36,7 @@ func (app *application) NewManager(ctx context.Context) *Manager {
 		otps:     NewRetentionMap(ctx, 5*time.Second),
 	}
 	m.setupHandlers()
+	go m.logClients()
 	return m
 }
 
@@ -62,9 +63,22 @@ func (m *Manager) upgradeHandler(w http.ResponseWriter, r *http.Request) error {
 	return nil
 }
 
+func (m *Manager) logClients() {
+	for {
+		time.Sleep(5 * time.Second)
+		log.Println("clients:")
+		for clientName, client := range m.clients {
+			log.Println(clientName, client)
+		}
+	}
+}
+
 func (m *Manager) setupHandlers() {
 	m.handlers[SendMessageEvent] = SendMessageHandler
-	m.handlers[OpenMessageEvent] = OpenMessageHandler
+	m.handlers[OpenMessageEvent] = BasicHandler
+	m.handlers[SendRequestEvent] = BasicHandler
+	m.handlers[AcceptRequestEvent] = BasicHandler
+	m.handlers[RemoveFriendEvent] = BasicHandler
 }
 
 func SendMessageHandler(event Event, c *Client) error {
@@ -92,38 +106,50 @@ func SendMessageHandler(event Event, c *Client) error {
 		}
 
 		recipient.egress <- outgoingEvent
-		return nil
 	}
 
-	return errors.New("unable to accept recipient")
+	log.Println("sent message, recipient is offline")
+	return nil
 }
 
-func OpenMessageHandler(event Event, c *Client) error {
-	eventPayload := OpenMessagePayload{}
+func BasicHandler(event Event, c *Client) error {
+	eventPayload := IncomingPayload{}
 
 	if err := json.Unmarshal(event.Payload, &eventPayload); err != nil {
 		return err
 	}
 
-	log.Println(eventPayload)
-	if sender, ok := c.manager.clients[eventPayload.Sender]; ok {
-		outgoingPayload := OpenedMessagePayload{
-			Recipient: eventPayload.Recipient,
+	if eventRecipient, ok := c.manager.clients[eventPayload.EventRecipient]; ok {
+		outgoingPayload := OutgoingPayload{
+			EventSender: eventPayload.EventSender,
 		}
 
 		payload, err := json.Marshal(outgoingPayload)
 		if err != nil {
 			return err
 		}
+
+		var resultingType string
+
+		switch event.Type {
+		case OpenMessageEvent:
+			resultingType = OpenedMessageEvent
+		case SendRequestEvent:
+			resultingType = NewRequestEvent
+		case AcceptRequestEvent:
+			resultingType = AddFriendEvent
+		case RemoveFriendEvent:
+			resultingType = RemovedFriendEvent
+		}
+
 		outgoingEvent := Event{
-			Type:    OpenedMessageEvent,
+			Type:    resultingType,
 			Payload: payload,
 		}
-		sender.egress <- outgoingEvent
-		return nil
+		eventRecipient.egress <- outgoingEvent
 	}
 
-	return errors.New("unable to find sender")
+	return nil
 }
 
 func (m *Manager) routeEvent(event Event, c *Client) error {

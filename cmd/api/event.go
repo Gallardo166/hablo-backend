@@ -17,6 +17,12 @@ const (
 	NewMessageEvent    = "new_message"
 	OpenMessageEvent   = "open_message"   // recipient sends to ws connection when recipient opens message
 	OpenedMessageEvent = "opened_message" // ws connection sends to sender when recipient opens message
+	SendRequestEvent   = "send_request"
+	NewRequestEvent    = "new_request"
+	AcceptRequestEvent = "accept_request"
+	AddFriendEvent     = "add_friend"
+	RemoveFriendEvent  = "remove_friend"
+	RemovedFriendEvent = "removed_friend"
 )
 
 type SendMessagePayload struct {
@@ -33,11 +39,11 @@ type NewMessagePayload struct {
 	Time    time.Time `json:"time"`
 }
 
-type OpenMessagePayload struct {
-	Recipient string `json:"recipient"`
-	Sender    string `json:"sender"`
+type IncomingPayload struct {
+	EventSender    string `json:"eventSender"`
+	EventRecipient string `json:"eventRecipient"`
 }
 
-type OpenedMessagePayload struct {
-	Recipient string `json:"recipient"`
+type OutgoingPayload struct {
+	EventSender string `json:"eventSender"`
 }

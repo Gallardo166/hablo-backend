@@ -48,7 +48,6 @@ func (c *Client) readMessages() {
 
 	for {
 		_, payload, err := c.conn.ReadMessage()
-
 		if err != nil {
 			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
 				log.Printf("error reading message: %v", err)
